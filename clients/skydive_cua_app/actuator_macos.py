@@ -1,7 +1,9 @@
 """Cancellable Quartz input posting with held-state and region validation."""
 from __future__ import annotations
 
+import ctypes
 import os
+import sys
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -33,9 +35,18 @@ _SYSTEM_OVERLAY_OWNERS = frozenset({
     "Dock", "Notification Center", "Window Server", "Control Center", "SystemUIServer", "Cursor",
 })
 _SYSTEM_OVERLAY_LAYERS = frozenset({20, 21, 25})
-_CURSOR_SYSTEM_MIN_LAYER = 2147483600  # Includes kCGCursorWindowLevel (2147483630).
-_SCREENCAPTURE_OWNERS = frozenset({"screencapture", "screencaptureui"})
-_SCREENCAPTURE_BUNDLE_ID = "com.apple.screencaptureui"
+_CURSOR_WINDOW_LEVEL = 2147483630  # kCGCursorWindowLevel for Window Server "Cursor" overlay.
+_SCREENCAPTURE_BUNDLE_IDS = frozenset({"com.apple.screencaptureui", "com.apple.screencapture"})
+_SCREENCAPTURE_PATHS = frozenset({
+    "/usr/sbin/screencapture",
+    "/System/Library/CoreServices/screencaptureui.app/Contents/MacOS/screencaptureui",
+})
+_WINDOW_SERVER_PATHS = frozenset({
+    "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+    "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer",
+    "/System/Library/Frameworks/CoreGraphics.framework/Resources/WindowServer",
+    "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/Resources/WindowServer",
+})
 
 
 def chord_keys(chord: str) -> tuple[str, ...]:
@@ -82,7 +93,7 @@ def _window_field(q: Any, window: Mapping[str, Any], attr: str) -> Any:
 
 
 def _bundle_id_for_pid(pid: Any) -> str | None:
-    if not isinstance(pid, int):
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
         return None
     try:
         from AppKit import NSRunningApplication
@@ -96,21 +107,54 @@ def _bundle_id_for_pid(pid: Any) -> str | None:
         return None
 
 
+def _process_path_for_pid(pid: Any) -> str | None:
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return None
+    if sys.platform == "darwin":
+        try:
+            lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+            lib.proc_pidpath.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
+            lib.proc_pidpath.restype = ctypes.c_int
+            buf = ctypes.create_string_buffer(4096)
+            if lib.proc_pidpath(pid, buf, len(buf)) > 0:
+                return buf.value.decode("utf-8", errors="surrogateescape")
+        except Exception:
+            pass
+    try:
+        from AppKit import NSRunningApplication
+
+        app = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
+        if app is not None:
+            url = getattr(app, "executableURL", lambda: None)()
+            path = getattr(url, "path", lambda: None)() if url is not None else None
+            if path:
+                return str(path)
+    except Exception:
+        pass
+    return None
+
+
+def _is_window_server_pid(pid: Any) -> bool:
+    path = _process_path_for_pid(pid)
+    return path in _WINDOW_SERVER_PATHS
+
+
 def _is_screencapture_overlay(q: Any, window: Mapping[str, Any]) -> bool:
-    owner = str(_window_field(q, window, "kCGWindowOwnerName") or "").strip().lower()
-    name = str(_window_field(q, window, "kCGWindowName") or "").strip().lower()
-    if owner in _SCREENCAPTURE_OWNERS or name == "screencapture":
-        return True
     pid = _window_field(q, window, "kCGWindowOwnerPID")
-    return _bundle_id_for_pid(pid) == _SCREENCAPTURE_BUNDLE_ID
+    if _bundle_id_for_pid(pid) in _SCREENCAPTURE_BUNDLE_IDS:
+        return True
+    return _process_path_for_pid(pid) in _SCREENCAPTURE_PATHS
 
 
 def _is_pointer_overlay(q: Any, window: Mapping[str, Any]) -> bool:
     if _is_screencapture_overlay(q, window):
         return True
     owner = _window_field(q, window, "kCGWindowOwnerName")
+    name = _window_field(q, window, "kCGWindowName")
     layer = _window_field(q, window, "kCGWindowLayer")
-    if owner == "Window Server" and isinstance(layer, int) and layer >= _CURSOR_SYSTEM_MIN_LAYER:
+    pid = _window_field(q, window, "kCGWindowOwnerPID")
+    if (owner == "Window Server" and name == "Cursor" and
+            layer == _CURSOR_WINDOW_LEVEL and _is_window_server_pid(pid)):
         return True
     return owner in _SYSTEM_OVERLAY_OWNERS and layer in _SYSTEM_OVERLAY_LAYERS
 
@@ -141,7 +185,7 @@ def _frontmost_pid(q: Any) -> int | None:
         app = NSWorkspace.sharedWorkspace().frontmostApplication()
         if app is not None:
             bid = getattr(app, "bundleIdentifier", lambda: None)()
-            if str(bid or "").lower() != _SCREENCAPTURE_BUNDLE_ID:
+            if str(bid or "").lower() not in _SCREENCAPTURE_BUNDLE_IDS:
                 return int(app.processIdentifier())
     except (ImportError, AttributeError):
         pass  # No AppKit bridge, or NSWorkspace cannot answer in this session.

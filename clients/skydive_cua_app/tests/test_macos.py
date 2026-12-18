@@ -126,20 +126,41 @@ def _quartz_window(number, *, layer=0, alpha=1.0, owner="Other App", onscreen=No
                  [], False, id="overlay-owner-at-modal-layer"),
     pytest.param([_quartz_window(1, onscreen=True)], [], False, id="opaque-normal-window"),
     pytest.param([_quartz_window(1, alpha=0.3)], [], False, id="translucent-normal-window"),
-    pytest.param([_quartz_window(1, owner="Window Server", layer=2147483630, onscreen=True)],
-                 [], True, id="avfoundation-cursor-overlay-window-server"),
-    pytest.param([_quartz_window(1, owner="Other App", layer=2147483630, onscreen=True)],
-                 [], False, id="foreign-app-at-cursor-layer-rejected"),
-    pytest.param([_quartz_window(1, owner="Notes", layer=0, onscreen=True)],
+    pytest.param([_quartz_window(1, owner="Window Server", name="Cursor", layer=2147483630,
+                                 onscreen=True, pid=150, bounds=(86, 80, 28, 40))],
+                 [], True, id="cursor-overlay-window-server-verified"),
+    pytest.param([_quartz_window(1, owner="Window Server", name="Cursor", layer=2147483630,
+                                 onscreen=True, pid=666, bounds=(86, 80, 28, 40))],
+                 [], False, id="cursor-overlay-spoofed-pid-rejected"),
+    pytest.param([_quartz_window(1, owner="Window Server", name="SystemDialog", layer=2147483630,
+                                 onscreen=True, pid=150)],
+                 [], False, id="window-server-non-cursor-at-cursor-layer-rejected"),
+    pytest.param([_quartz_window(1, owner="Window Server", name="Cursor", layer=2147483600,
+                                 onscreen=True, pid=150)],
+                 [], False, id="window-server-cursor-wrong-high-layer-rejected"),
+    pytest.param([_quartz_window(1, owner="SystemDialog", layer=2147483630, onscreen=True, pid=666)],
+                 [], False, id="foreign-system-dialog-at-high-layer-rejected"),
+    pytest.param([_quartz_window(1, owner="Notes", layer=0, onscreen=True, pid=500)],
                  [], False, id="notes-layer-0-on-top-rejected"),
-    pytest.param([_quartz_window(1, owner="screencapture", layer=0, onscreen=True, name="screencapture")],
-                 [], True, id="screencapture-overlay-ignored"),
-    pytest.param([_quartz_window(1, owner="screencaptureui", layer=25, onscreen=True)],
-                 [], True, id="screencaptureui-overlay-ignored"),
+    pytest.param([_quartz_window(1, owner="Other App", name="screencapture", layer=0,
+                                 onscreen=True, pid=666)],
+                 [], False, id="spoofed-screencapture-title-rejected"),
+    pytest.param([_quartz_window(1, owner="screencapture", name="screencapture", layer=0,
+                                 onscreen=True, pid=666)],
+                 [], False, id="spoofed-screencapture-owner-without-pid-identity-rejected"),
+    pytest.param([_quartz_window(1, owner="screencapture", layer=0, onscreen=True, pid=778)],
+                 [], True, id="verified-screencapture-binary-ignored"),
     pytest.param([_quartz_window(1, bounds=(300, 0, 100, 100))], [], True, id="nonoverlapping-window-above"),
     pytest.param([], [_quartz_window(1)], True, id="overlapping-window-behind"),
 ])
-async def test_quartz_click_respects_normal_window_occlusion(above, below, expected):
+async def test_quartz_click_respects_normal_window_occlusion(monkeypatch, above, below, expected):
+    proc_paths = {
+        150: "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+        778: "/usr/sbin/screencapture",
+        500: "/System/Applications/Notes.app/Contents/MacOS/Notes",
+        666: "/Applications/Untrusted.app/Contents/MacOS/Untrusted",
+    }
+    monkeypatch.setattr(actuator_macos, "_process_path_for_pid", lambda pid: proc_paths.get(pid))
     q = quartz_mock()
     for key in ("Bounds", "Number", "Layer", "Alpha", "IsOnscreen", "OwnerName", "Name", "OwnerPID"):
         key = "kCGWindow" + key
