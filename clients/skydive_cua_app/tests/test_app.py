@@ -20,7 +20,7 @@ from skydive_cua_app.app import run, run_session
 from skydive_cua_app.backend_x11 import ScopedX11Actuator, X11Desktop
 from skydive_cua_app.capture_loop import LatestCapture
 from skydive_cua_app.config import DEFAULT_ENDPOINT, config_dir, endpoint_url, load_config, parse_args
-from skydive_cua_app.controls import Controls, Status, escape_callback
+from skydive_cua_app.controls import Controls, Status, escape_callback, format_action_detail, format_action_line
 from skydive_cua_app.hud import hud_position
 from skydive_cua_app.picker import WindowChoice, pick_window
 from skydive_cua_app.region import GuardedActuator, Rect, Region, Target, absolute_action, parse_rect
@@ -638,3 +638,95 @@ def test_x11_list_windows_falls_back_when_chaining_fails(monkeypatch):
 
     monkeypatch.setattr(X11Desktop, "_query", lambda _self, *argv: fake_query(*argv))
     assert desktop.list_windows() == [WindowChoice(102, "Calculator", Rect(50, 60, 400, 300))]
+
+
+def test_status_monotonic_latency_no_wall_clock_skew():
+    tick = [1000]
+    status = Status(clock_ms=lambda: tick[0])
+    status.state = "Live"
+    # Deliberately skewed wall-clock t_capture_ms and cross-host server timestamps.
+    frame = Frame(frame_id=1, t_capture_ms=1_797_598_965_000, jpeg_bytes=b"", width=100, height=100, change_score=1.0)
+    status.log({"type": "frame.sent", "frame": frame})
+    tick[0] = 1185
+    status.log({"type": "action", "seq": 0, "name": "key", "args": {"chord": "meta+l"},
+                "raw": "key cmd+l", "frame_id": 1, "t_emit_ms": 2_518_537_213,
+                "obs_t_capture_ms": 1_797_598_965_000})
+    tick[0] = 1216
+    status.log({"type": "action.executed", "seq": 0, "name": "key", "frame_id": 1,
+                "t_exec_ms": 1_797_598_999_999, "ok": True})
+    expected = "Live | Frame → action: 185 ms | Change → action: 216 ms"
+    assert status.text() == expected
+    assert "Obs age" not in status.text()
+    # Advancing the local clock without new events never ticks the HUD line.
+    tick[0] = 17_216
+    assert status.text() == expected
+
+
+@pytest.mark.parametrize("close_event", [
+    {"type": "action", "seq": 5, "name": "done", "args": {}, "raw": "done", "frame_id": 2},
+    {"type": "session.closed"},
+])
+def test_status_freezes_timers_on_done_or_session_closed(close_event):
+    tick = [5000]
+    status = Status(clock_ms=lambda: tick[0])
+    status.state = "Live"
+    f1 = Frame(frame_id=1, t_capture_ms=10, jpeg_bytes=b"", width=100, height=100, change_score=1.0)
+    status.log({"type": "frame.sent", "frame": f1})
+    tick[0] = 5185
+    status.log({"type": "action", "seq": 0, "name": "key", "args": {"chord": "enter"}, "frame_id": 1})
+    tick[0] = 5210
+    status.log({"type": "action.executed", "seq": 0, "name": "key", "frame_id": 1, "t_exec_ms": 0, "ok": True})
+    status.log({"type": "action.delta", "text": "partial"})
+    status.log(close_event)
+    assert status.frozen is True
+    assert status.delta == ""
+    snapshot_frame = status.frame_latency
+    snapshot_change = status.latency
+    status.state = "Done (session closed)"
+    expected = f"Done (session closed) | Frame → action: {snapshot_frame} ms | Change → action: {snapshot_change} ms"
+    assert status.text() == expected
+    # Clock climbs 16 seconds and stray late events arrive: timers remain frozen.
+    tick[0] = 21_210
+    f2 = Frame(frame_id=2, t_capture_ms=20, jpeg_bytes=b"", width=100, height=100, change_score=1.0)
+    status.log({"type": "frame.sent", "frame": f2})
+    status.log({"type": "action.delta", "text": "late"})
+    status.log({"type": "action.executed", "seq": 1, "name": "click", "frame_id": 2, "t_exec_ms": 0, "ok": True})
+    assert status.delta == ""
+    assert status.text() == expected
+
+
+def test_status_action_formatting_no_dup_prefix_key_names_and_drop_empty():
+    status = Status(clock_ms=lambda: 100)
+    # Multi-action burst matching the macOS recording where #1 duplicated "type" and #2 lost "enter".
+    status.log({"type": "plan.start"})
+    status.log({"type": "action.delta", "text": "key cmd+l"})
+    status.log({"type": "action", "seq": 0, "name": "key", "args": {"chord": "meta+l"}, "raw": "key cmd+l"})
+    assert status.action_lines() == ["#0 key cmd+l"]
+
+    status.log({"type": "plan.start"})
+    status.log({"type": "action.delta", "text": "type https://docs.vllm.ai/en/latest/getting_started/quickstart/\nkey enter"})
+    status.log({"type": "action", "seq": 1, "name": "type",
+                "args": {"text": "https://docs.vllm.ai/en/latest/getting_started/quickstart/"},
+                "raw": "type https://docs.vllm.ai/en/latest/getting_started/quickstart/"})
+    status.log({"type": "action", "seq": 2, "name": "key", "args": {"chord": "enter"}, "raw": "key enter"})
+    status.log({"type": "action", "seq": 3, "name": "key", "args": {"chord": "Return"}})
+    status.log({"type": "action", "seq": 4, "name": "key", "args": {"chord": "pagedown"}})
+    status.log({"type": "action", "seq": 5, "name": "done", "args": {}, "raw": "done"})
+    assert status.action_lines() == [
+        "#1 type https://docs.vllm.ai/en/latest/getting_started/quickstart/",
+        "#2 key enter",
+        "#3 key enter",
+        "#4 key pagedown",
+        "#5 done",
+    ]
+
+    # Empty / blank rows are dropped; dropped reason appends cleanly at the end.
+    s2 = Status(clock_ms=lambda: 100)
+    s2.log({"type": "action", "seq": 0, "name": "", "args": {}})
+    s2.log({"type": "action", "seq": 1, "name": "key", "args": {}, "raw": ""})
+    s2.log({"type": "action", "seq": 2, "name": "type", "args": {"text": "   "}, "raw": ""})
+    s2.log({"type": "action", "seq": 3, "name": "click", "args": {"x": 500, "y": 300}})
+    s2.log({"type": "action.dropped", "seq": 3, "name": "click", "reason": "stale"})
+    assert s2.action_lines() == ["#3 click (500, 300) [stale]"]
+    assert format_action_line(1, "type", "type hello") == "#1 type hello"
+    assert format_action_detail({"name": "key", "args": {"chord": "Chord(Command+L)"}}) == "cmd+l"

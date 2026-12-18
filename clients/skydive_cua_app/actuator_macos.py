@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from skydive_clients.actuator import ALIASES, MODIFIERS, Step, UnsupportedAction, _Actuator
@@ -33,6 +33,9 @@ _SYSTEM_OVERLAY_OWNERS = frozenset({
     "Dock", "Notification Center", "Window Server", "Control Center", "SystemUIServer", "Cursor",
 })
 _SYSTEM_OVERLAY_LAYERS = frozenset({20, 21, 25})
+_CURSOR_SYSTEM_MIN_LAYER = 2147483600  # Includes kCGCursorWindowLevel (2147483630).
+_SCREENCAPTURE_OWNERS = frozenset({"screencapture", "screencaptureui"})
+_SCREENCAPTURE_BUNDLE_ID = "com.apple.screencaptureui"
 
 
 def chord_keys(chord: str) -> tuple[str, ...]:
@@ -71,14 +74,54 @@ def probe_event_construction(q: Any = None) -> None:
     # Intentionally never call CGEventPost, including if Accessibility is granted.
 
 
+def _window_field(q: Any, window: Mapping[str, Any], attr: str) -> Any:
+    key = getattr(q, attr, attr)
+    if key in window:
+        return window[key]
+    return window.get(attr)
+
+
+def _bundle_id_for_pid(pid: Any) -> str | None:
+    if not isinstance(pid, int):
+        return None
+    try:
+        from AppKit import NSRunningApplication
+
+        app = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
+        if app is None:
+            return None
+        bid = app.bundleIdentifier()
+        return str(bid).lower() if bid else None
+    except Exception:
+        return None
+
+
+def _is_screencapture_overlay(q: Any, window: Mapping[str, Any]) -> bool:
+    owner = str(_window_field(q, window, "kCGWindowOwnerName") or "").strip().lower()
+    name = str(_window_field(q, window, "kCGWindowName") or "").strip().lower()
+    if owner in _SCREENCAPTURE_OWNERS or name == "screencapture":
+        return True
+    pid = _window_field(q, window, "kCGWindowOwnerPID")
+    return _bundle_id_for_pid(pid) == _SCREENCAPTURE_BUNDLE_ID
+
+
+def _is_pointer_overlay(q: Any, window: Mapping[str, Any]) -> bool:
+    if _is_screencapture_overlay(q, window):
+        return True
+    owner = _window_field(q, window, "kCGWindowOwnerName")
+    layer = _window_field(q, window, "kCGWindowLayer")
+    if owner == "Window Server" and isinstance(layer, int) and layer >= _CURSOR_SYSTEM_MIN_LAYER:
+        return True
+    return owner in _SYSTEM_OVERLAY_OWNERS and layer in _SYSTEM_OVERLAY_LAYERS
+
+
 def _pointer_target(q: Any, point: tuple[float, float], target: Target) -> bool:
     # Quartz lists windows front-to-back. Ignore known compositor overlays,
     # not other raised windows such as the Screen Recording authorization modal.
     for window in onscreen_windows(q):
         if not window.get(q.kCGWindowIsOnscreen, True) or window.get(q.kCGWindowAlpha, 1) <= 0.01:
             continue
-        if (window.get(q.kCGWindowOwnerName) in _SYSTEM_OVERLAY_OWNERS and
-                window.get(q.kCGWindowLayer) in _SYSTEM_OVERLAY_LAYERS):
+        if _is_pointer_overlay(q, window):
             continue
         try:
             if window_rect(q, window).has(*point):
@@ -97,14 +140,16 @@ def _frontmost_pid(q: Any) -> int | None:
 
         app = NSWorkspace.sharedWorkspace().frontmostApplication()
         if app is not None:
-            return int(app.processIdentifier())
+            bid = getattr(app, "bundleIdentifier", lambda: None)()
+            if str(bid or "").lower() != _SCREENCAPTURE_BUNDLE_ID:
+                return int(app.processIdentifier())
     except (ImportError, AttributeError):
         pass  # No AppKit bridge, or NSWorkspace cannot answer in this session.
     mine = os.getpid()
     for window in onscreen_windows(q):
         if window.get(q.kCGWindowLayer) != 0 or not window.get(q.kCGWindowIsOnscreen, True):
             continue
-        if window.get(q.kCGWindowOwnerName) in _SYSTEM_OVERLAY_OWNERS:
+        if window.get(q.kCGWindowOwnerName) in _SYSTEM_OVERLAY_OWNERS or _is_screencapture_overlay(q, window):
             continue
         pid = window.get(q.kCGWindowOwnerPID)
         if pid is not None and int(pid) != mine:
@@ -122,7 +167,7 @@ def _key_target(q: Any, target: Target) -> bool:
     for window in onscreen_windows(q):
         if not window.get(q.kCGWindowIsOnscreen, True) or window.get(q.kCGWindowAlpha, 1) <= 0.01:
             continue
-        if window.get(q.kCGWindowOwnerName) in _SYSTEM_OVERLAY_OWNERS:
+        if window.get(q.kCGWindowOwnerName) in _SYSTEM_OVERLAY_OWNERS or _is_screencapture_overlay(q, window):
             continue
         pid = window.get(q.kCGWindowOwnerPID)
         if pid is not None and int(pid) == os.getpid():

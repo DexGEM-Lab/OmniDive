@@ -99,7 +99,7 @@ class HUD:
             self.line.config(text=self.status.text())
             self.pause.config(state="disabled" if self.controls.paused else "normal")
             self.resume.config(state="normal" if self.controls.paused else "disabled")
-            history = [f"#{seq} {name} | {' '.join(delta.split())}" for seq, name, delta in self.status.actions]
+            history = self.status.action_lines()
             self.streaming.config(text="Streaming: " + " ".join(self.status.delta.split()) if self.status.delta else "")
             if history != self._history:
                 self.actions.delete(0, "end")

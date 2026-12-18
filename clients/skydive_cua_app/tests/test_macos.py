@@ -97,13 +97,17 @@ async def test_quartz_implicit_action_uses_actual_pointer():
 
 
 def _quartz_window(number, *, layer=0, alpha=1.0, owner="Other App", onscreen=None,
-                   bounds=(0, 0, 1920, 1080)):
+                   bounds=(0, 0, 1920, 1080), name=None, pid=None):
     x, y, width, height = bounds
     window = {"kCGWindowNumber": number, "kCGWindowLayer": layer, "kCGWindowAlpha": alpha,
               "kCGWindowOwnerName": owner,
               "kCGWindowBounds": {"X": x, "Y": y, "Width": width, "Height": height}}
     if onscreen is not None:
         window["kCGWindowIsOnscreen"] = onscreen
+    if name is not None:
+        window["kCGWindowName"] = name
+    if pid is not None:
+        window["kCGWindowOwnerPID"] = pid
     return window
 
 
@@ -122,12 +126,22 @@ def _quartz_window(number, *, layer=0, alpha=1.0, owner="Other App", onscreen=No
                  [], False, id="overlay-owner-at-modal-layer"),
     pytest.param([_quartz_window(1, onscreen=True)], [], False, id="opaque-normal-window"),
     pytest.param([_quartz_window(1, alpha=0.3)], [], False, id="translucent-normal-window"),
+    pytest.param([_quartz_window(1, owner="Window Server", layer=2147483630, onscreen=True)],
+                 [], True, id="avfoundation-cursor-overlay-window-server"),
+    pytest.param([_quartz_window(1, owner="Other App", layer=2147483630, onscreen=True)],
+                 [], False, id="foreign-app-at-cursor-layer-rejected"),
+    pytest.param([_quartz_window(1, owner="Notes", layer=0, onscreen=True)],
+                 [], False, id="notes-layer-0-on-top-rejected"),
+    pytest.param([_quartz_window(1, owner="screencapture", layer=0, onscreen=True, name="screencapture")],
+                 [], True, id="screencapture-overlay-ignored"),
+    pytest.param([_quartz_window(1, owner="screencaptureui", layer=25, onscreen=True)],
+                 [], True, id="screencaptureui-overlay-ignored"),
     pytest.param([_quartz_window(1, bounds=(300, 0, 100, 100))], [], True, id="nonoverlapping-window-above"),
     pytest.param([], [_quartz_window(1)], True, id="overlapping-window-behind"),
 ])
 async def test_quartz_click_respects_normal_window_occlusion(above, below, expected):
     q = quartz_mock()
-    for key in ("Bounds", "Number", "Layer", "Alpha", "IsOnscreen", "OwnerName"):
+    for key in ("Bounds", "Number", "Layer", "Alpha", "IsOnscreen", "OwnerName", "Name", "OwnerPID"):
         key = "kCGWindow" + key
         setattr(q, key, key)
     bounds = (50, 50, 200, 100)
@@ -287,3 +301,42 @@ def test_frontmost_pid_ignores_overlays_and_own_windows(monkeypatch):
                _key_window(5, 200, owner="Terminal")]
     monkeypatch.setattr(actuator_macos, "onscreen_windows", lambda _q: windows)
     assert _frontmost_pid(_KEY_Q) == 999
+
+
+@pytest.mark.asyncio
+async def test_screencapture_bundle_id_overlay_ignored_for_click_and_keys(monkeypatch):
+    bundle_by_pid = {777: "com.apple.screencaptureui", 999: "com.apple.Safari"}
+    apps = {
+        pid: SimpleNamespace(processIdentifier=lambda p=pid: p, bundleIdentifier=lambda b=bid: b)
+        for pid, bid in bundle_by_pid.items()
+    }
+    # Even if macOS reports screencaptureui as frontmostApplication, fall through to Safari.
+    workspace = SimpleNamespace(frontmostApplication=lambda: apps[777])
+    monkeypatch.setitem(sys.modules, "AppKit", SimpleNamespace(
+        NSWorkspace=SimpleNamespace(sharedWorkspace=lambda: workspace),
+        NSRunningApplication=SimpleNamespace(
+            runningApplicationWithProcessIdentifier_=lambda pid: apps.get(pid)),
+    ))
+    bounds = (50, 50, 200, 100)
+    q = quartz_mock()
+    for key in ("Bounds", "Number", "Layer", "Alpha", "IsOnscreen", "OwnerName", "Name", "OwnerPID"):
+        setattr(q, "kCGWindow" + key, "kCGWindow" + key)
+    windows = [
+        _quartz_window(1, owner="Screenshot", layer=0, onscreen=True, pid=777, bounds=bounds),
+        _quartz_window(42, owner="Safari", layer=0, onscreen=True, pid=999, bounds=bounds),
+    ]
+    q.CGWindowListCopyWindowInfo.return_value = windows
+    monkeypatch.setattr(actuator_macos, "onscreen_windows", lambda _q: windows)
+
+    target = Target(Rect(*bounds), window=42, pid=999)
+    assert _frontmost_pid(q) == 999
+    assert _key_target(q, target) is True
+
+    async def resolve():
+        return target
+
+    region = Region(resolve)
+    await region.refresh()
+    actuator = MacOSActuator(scope=region, q=q)
+    await actuator.execute({"name": "click", "args": {"x": 100, "y": 100}})
+    assert q.CGEventPost.call_count == 3
