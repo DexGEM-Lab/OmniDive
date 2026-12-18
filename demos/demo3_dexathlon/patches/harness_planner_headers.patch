@@ -1,0 +1,77 @@
+--- a/dexgem_harness/bimanual.py
++++ b/dexgem_harness/bimanual.py
+@@ -1532,10 +1532,14 @@
+         body_bytes: bytes,
+         *,
+         abort_handle: PlannerAbortHandle | None = None,
++        extra_headers: dict[str, str] | None = None,
+     ) -> tuple[int, str, object, Callable[[bool], None]]:
++        merged_headers = dict(self.headers)
++        if extra_headers:
++            merged_headers.update(extra_headers)
+         if self._pool is not None:
+             return self._pool.post_stream(
+-                self._target, body_bytes, self.headers, self.timeout, abort_handle=abort_handle
++                self._target, body_bytes, merged_headers, self.timeout, abort_handle=abort_handle
+             )
+         # Proxy path: open an http.client connection through the configured HTTP(S) proxy
+         if abort_handle is not None and abort_handle.aborted.is_set():
+@@ -1545,7 +1549,7 @@
+             proxy_port = proxy_parsed.port or (443 if proxy_parsed.scheme == "https" else 80)
+             target_parsed = self._parsed_endpoint
+             target_port = target_parsed.port or (443 if target_parsed.scheme == "https" else 80)
+-            req_headers = dict(self.headers)
++            req_headers = dict(merged_headers)
+             req_headers["Connection"] = "close"
+             req_headers["Content-Length"] = str(len(body_bytes))
+             if target_parsed.scheme == "https":
+@@ -1593,7 +1597,7 @@
+                     raise PlannerAbortedError("planner aborted")
+                 raise
+ 
+-        req = Request(self.endpoint, data=body_bytes, headers=self.headers, method="POST")
++        req = Request(self.endpoint, data=body_bytes, headers=merged_headers, method="POST")
+         resp = self._opener.open(req, timeout=self.timeout)
+         ctype = (resp.headers.get("Content-Type") or "").lower()
+ 
+@@ -1801,6 +1805,7 @@
+         abort_handle: PlannerAbortHandle | None = None,
+         on_early_liftoff: Callable[[str, str, float], None] | None = None,
+         on_stream_delta: Callable[[dict[str, str]], None] | None = None,
++        extra_headers: dict[str, str] | None = None,
+     ) -> dict:
+         if not history and is_identity_probe(goal):
+             self.last_latency_ms = 0.0
+@@ -1847,7 +1852,7 @@
+ 
+             try:
+                 status, ctype, resp, finish = self._open_http_stream(
+-                    body_bytes, abort_handle=abort_handle
++                    body_bytes, abort_handle=abort_handle, extra_headers=extra_headers
+                 )
+             except PlannerAbortedError:
+                 raise
+@@ -3541,6 +3546,15 @@
+         on_early_liftoff: Callable[[str, str, float], None] | None = None,
+         on_stream_delta: Callable[[dict[str, str]], None] | None = None,
+     ) -> dict:
++        planner_extra_headers = {
++            SESSION_HEADER: getattr(self, "_session_id", DEFAULT_SESSION_ID),
++            "X-Dexathlon-Gateway": os.environ.get(
++                "DEXATHLON_GATEWAY_URL", "http://127.0.0.1:8890"
++            ).strip().rstrip("/"),
++        }
++        link_world_id = getattr(self.link, "world_id", None) if self.link is not None else None
++        if link_world_id:
++            planner_extra_headers["X-Dexathlon-World"] = str(link_world_id)
+         candidate_kwargs = {
+             "scene_description": scene_description,
+             "reasoning_effort": reasoning_effort,
+@@ -3550,6 +3564,7 @@
+             "abort_handle": abort_handle,
+             "on_early_liftoff": on_early_liftoff,
+             "on_stream_delta": on_stream_delta,
++            "extra_headers": planner_extra_headers,
+         }
+         try:
+             sig = inspect.signature(self.planner.next)

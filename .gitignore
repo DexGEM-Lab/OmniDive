@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.venv/
+*.mp4
+!/site/videos/demo1-computer-use.mp4
+!/site/videos/demo2-robot-control.mp4
+!/site/videos/demo3-planner-policy.mp4
+!/site/videos/extended/demo[123].mp4
+*.avi
+*.webm
+*.safetensors
+*.pt
+*.pth
+!services/qwen4_stream/skydive-serve.pth
+traces/*.jsonl
+.env
+# Private / local operational state
+.memory/
+*.key
+*.pem
+.env
+.env.*

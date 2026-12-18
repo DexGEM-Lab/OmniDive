@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "omnidive-cua"
+version = "0.1.0"
+description = "OmniDive CUA: region-bounded desktop computer-use client"
+requires-python = ">=3.10"
+dependencies = [
+  "skydive-clients>=0.1.0", "skydive-omni>=0.1.0", "httpx[socks]>=0.27",
+  "python-socks[asyncio]>=2.4",
+  "pyobjc-framework-Quartz; sys_platform == 'darwin'",
+  "pyobjc-framework-ApplicationServices; sys_platform == 'darwin'",
+  "mss>=10.2; sys_platform == 'linux'", "tomli>=2; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+macos = ["pyobjc-framework-Quartz; sys_platform == 'darwin'", "pyobjc-framework-ApplicationServices; sys_platform == 'darwin'"]
+hotkey = ["pynput"]
+test = ["pytest>=8", "pytest-asyncio>=0.23", "skydive-omni[test]>=0.1.0"]
+
+[project.scripts]
+omnidive-cua = "skydive_cua_app.app:main"
+
+[tool.setuptools]
+packages = ["skydive_cua_app"]
+package-dir = { skydive_cua_app = "." }

@@ -1,0 +1,11 @@
+OmniDive
+Copyright 2026 DexGEM Lab
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This project builds on and integrates with upstream open-source inference engines:
+- vLLM (https://github.com/vllm-project/vllm), licensed under the Apache License, Version 2.0.
+- vLLM-Omni (https://github.com/vllm-project/vllm-omni), licensed under the Apache License, Version 2.0.
+
+See THIRD_PARTY_NOTICES.md for third-party code, protocol adapters, simulator dependencies,
+and external model-weight license notices.

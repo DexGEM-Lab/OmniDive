@@ -1,0 +1,20 @@
+--- a/dexgem_harness/bimanual.py
++++ b/dexgem_harness/bimanual.py
+@@ -3598,2 +3598,13 @@
+         sanitized, _ = sanitize_planner_output(raw_decision, user_text=goal)
++        with self.lock:
++            task = self.task
++            if task is not None and task.get("active"):
++                prior = task.get("planner_sample") or {}
++                task["planner_sample"] = {
++                    "index": int(prior.get("index", 0)) + 1,
++                    "planner_latency_ms": getattr(self.planner, "last_latency_ms", None),
++                    "first_action_ms": getattr(self.planner, "last_first_action_ms", None),
++                    "decision": raw_decision,
++                }
++        self.publish_event(event_name="state")
+         return sanitized
+@@ -4408,2 +4419,3 @@
+                 data["busy"] = bool(data.get("busy") or busy or self.is_busy())
++                data["sim_time_s"] = link.latest_sim_time()
+         return status, data

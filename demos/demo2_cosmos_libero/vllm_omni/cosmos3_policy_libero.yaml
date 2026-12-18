@@ -1,0 +1,44 @@
+# vLLM-Omni v0.34.0. Install the scoped OpenPI adapter inside the container first.
+# For LeRobot checkpoints (Edge or Nano) pass --stage-overrides '{"0":{"model_config":{"policy_server_config":{"policy_variant":"lerobot"}}}}'.
+pipeline: cosmos3_policy
+async_chunk: false
+distributed_executor_backend: mp
+
+stages:
+  - stage_id: 0
+    devices: "0"
+    max_num_seqs: 1
+    model_class_name: Cosmos3OmniDiffusersPipeline
+    default_sampling_params:
+      num_inference_steps: 30  # OpenPI request sampling_params may select 8–15.
+      num_frames: 17
+      guidance_scale: 1.0
+      frame_rate: 20.0
+      fps: 20
+      extra_args:
+        libero_openpi_bridge: true
+        action_mode: policy
+        domain_name: libero
+        raw_action_dim: 10
+        action_chunk_size: 16
+        format_prompt_as_json: true  # bridge: preserve the client's structured caption verbatim
+        flow_shift: 5.0
+    model_config:
+      # The transformer projects 64 channels; the OpenPI handshake below
+      # advertises only the 10 meaningful action channels. Omni v0.34 searches
+      # model_config recursively, so this explicit value must precede the
+      # nested policy_server_config.action_dim.
+      action_dim: 64
+      guardrails: false
+      policy_server_config:
+        image_resolution: [256, 512]  # joined OpenPI input; native canvas is 192x320
+        n_external_cameras: 1
+        needs_wrist_camera: true
+        needs_stereo_camera: false
+        needs_session_id: false
+        action_space: frame_wise_relative_rot6d
+        action_horizon: 16
+        action_dim: 10
+        domain_id: 5
+        normalized_actions: true
+        policy_variant: official

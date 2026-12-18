@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skydive-clients"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["websockets>=15", "python-socks[asyncio]>=2.4", "pillow", "numpy"]
+
+[project.optional-dependencies]
+cdp = ["playwright"]
+x11 = ["mss>=10.2"]
+test = ["pytest", "pytest-asyncio"]
+
+[tool.setuptools.packages.find]
+include = ["skydive_clients*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"

@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 320" width="680" height="320" role="img" aria-labelledby="timeline-title timeline-desc">
+  <title id="timeline-title">Request/response versus OmniDive full-duplex streaming inference</title>
+  <desc id="timeline-desc">Turn-by-turn request/response agents pause and wait between observation, thinking, and action. OmniDive overlaps continuous video frames, inference bursts, and action execution in parallel, with an interrupt cursor reacting immediately when the scene changes.</desc>
+  <defs>
+    <pattern id="ink-stripes" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#E1E6EF"/>
+      <rect width="3" height="8" fill="#CBD2DF"/>
+    </pattern>
+    <style>
+      .eyebrow { font: 600 11px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: 0.08em; fill: #687087; }
+      .lane-title { font: 700 12px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: 0.07em; fill: #202846; }
+      .lane-title-blue { fill: #1E5FC2; }
+      .label { font: 500 12px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #202846; }
+      .label-muted { font: 500 11.5px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #687087; }
+      .label-light { font: 600 11px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #F3F6FA; }
+      .cursor-tag { font: 600 11px/1 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #007796; }
+    </style>
+  </defs>
+
+  <!-- Paper canvas -->
+  <rect x="0.5" y="0.5" width="679" height="319" rx="10" fill="#F3F6FA" stroke="#D5DAE3"/>
+
+  <!-- Header -->
+  <text x="24" y="28" class="eyebrow">WATCHING AND ACTING, TOGETHER</text>
+
+  <!-- Lane 1: Blocking Request / Response -->
+  <text x="24" y="56" class="lane-title">REQUEST / RESPONSE (BLOCKING)</text>
+  <rect x="24" y="66" width="632" height="72" rx="4" fill="#EAF0F7"/>
+
+  <rect x="38" y="88" width="136" height="28" rx="2" fill="url(#ink-stripes)"/>
+  <rect x="76" y="92" width="60" height="20" rx="3" fill="#EAF0F7" fill-opacity="0.88"/>
+  <text x="106" y="106" class="label" text-anchor="middle" fill="#202846">Waiting</text>
+
+  <rect x="180" y="88" width="118" height="28" rx="2" fill="#D5DAE3"/>
+  <text x="239" y="106" class="label" text-anchor="middle">Observe</text>
+
+  <rect x="304" y="88" width="118" height="28" rx="2" fill="#D5DAE3"/>
+  <text x="363" y="106" class="label" text-anchor="middle">Think</text>
+
+  <rect x="428" y="88" width="118" height="28" rx="2" fill="#D5DAE3"/>
+  <text x="487" y="106" class="label" text-anchor="middle">Act</text>
+
+  <rect x="552" y="88" width="90" height="28" rx="2" fill="url(#ink-stripes)"/>
+  <rect x="568" y="92" width="58" height="20" rx="3" fill="#EAF0F7" fill-opacity="0.88"/>
+  <text x="597" y="106" class="label" text-anchor="middle">Waiting</text>
+
+  <!-- Lane 2: OmniDive Full Duplex -->
+  <text x="24" y="168" class="lane-title lane-title-blue">OMNIDIVE / FULL DUPLEX</text>
+  <rect x="24" y="178" width="632" height="106" rx="4" fill="#EAF0F7"/>
+
+  <!-- Track labels -->
+  <text x="38" y="203" class="label">Frames</text>
+  <text x="38" y="235" class="label">Think</text>
+  <text x="38" y="267" class="label">Action</text>
+
+  <!-- Continuous Sapphire frame stream -->
+  <g fill="#1E5FC2">
+    <rect x="106" y="191" width="42" height="16" rx="2"/>
+    <rect x="154" y="191" width="42" height="16" rx="2"/>
+    <rect x="202" y="191" width="42" height="16" rx="2"/>
+    <rect x="250" y="191" width="42" height="16" rx="2"/>
+    <rect x="298" y="191" width="42" height="16" rx="2"/>
+    <rect x="346" y="191" width="42" height="16" rx="2"/>
+    <rect x="394" y="191" width="42" height="16" rx="2"/>
+    <rect x="442" y="191" width="42" height="16" rx="2"/>
+    <rect x="490" y="191" width="42" height="16" rx="2"/>
+    <rect x="538" y="191" width="42" height="16" rx="2"/>
+    <rect x="586" y="191" width="42" height="16" rx="2"/>
+  </g>
+
+  <!-- Overlapped Sapphire inference bursts (replan at interrupt cursor x=282) -->
+  <g fill="#1E5FC2">
+    <rect x="112" y="223" width="132" height="16" rx="2"/>
+    <rect x="250" y="223" width="30" height="16" rx="2" fill="#79D9ED"/>
+    <rect x="286" y="223" width="136" height="16" rx="2"/>
+    <rect x="428" y="223" width="136" height="16" rx="2"/>
+    <rect x="570" y="223" width="58" height="16" rx="2"/>
+  </g>
+
+  <!-- Overlapped Sapphire action execution stream -->
+  <g fill="#1E5FC2">
+    <rect x="176" y="255" width="104" height="16" rx="2"/>
+    <rect x="320" y="255" width="140" height="16" rx="2"/>
+    <rect x="466" y="255" width="140" height="16" rx="2"/>
+  </g>
+
+  <!-- Cyan scene-change / barge-in interrupt cursor -->
+  <line x1="282" y1="182" x2="282" y2="280" stroke="#00B4D8" stroke-width="2.5"/>
+  <circle cx="282" cy="182" r="3.5" fill="#00B4D8"/>
+  <text x="290" y="168" class="cursor-tag">Scene change / interrupt → cancel &amp; replan</text>
+
+  <!-- Time axis -->
+  <text x="656" y="304" class="label-muted" text-anchor="end">Time →</text>
+</svg>
