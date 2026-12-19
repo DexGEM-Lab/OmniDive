@@ -1,4 +1,4 @@
-# SkyDive-Omni wire protocol (v0)
+# Skydive-Omni wire protocol (v0)
 
 One WebSocket connection = one session: `ws://<host>:<port>/v1/skydive/session`.
 All messages are JSON objects with a `type` field. Timestamps are integer

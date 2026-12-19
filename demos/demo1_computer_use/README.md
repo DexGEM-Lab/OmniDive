@@ -1,7 +1,7 @@
 # Demo 1: computer-use evaluation
 
 Install from the repository root in an environment with Python 3.10+ and FFmpeg
-with `libx264`. Start a text-mode SkyDive engine separately; the harness only
+with `libx264`. Start a text-mode Skydive engine separately; the harness only
 uses its WebSocket endpoint.
 
 ```sh
@@ -81,7 +81,7 @@ On a dedicated runner with a `WORK/venv`, an openbox Xvfb desktop on `:99`,
 Chromium, FFmpeg, and Qwen4 serving locally on port 8000:
 
 ```sh
-# Run one group at a time. Each group starts/stops its own SkyDive process.
+# Run one group at a time. Each group starts/stops its own Skydive process.
 for group in smoke core showcase; do
   bash demos/demo1_computer_use/final_matrix.sh "$WORK" "$WORK/out" "$group"
 done

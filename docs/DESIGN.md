@@ -1,4 +1,4 @@
-# SkyDive-Omni engine — design
+# Skydive-Omni engine — design
 
 A full-duplex inference engine on vLLM-Omni: a live frame stream goes in, a live
 action stream comes out, and the two overlap in time. Modeled on OpenAI Skydive
@@ -98,7 +98,7 @@ frame (optionally the previous one for motion), at most `max_condition_fps`.
 
 ### Project Page & Benchmarks
 
-- **Project Page & Live Demo:** [dex-gem.ai/omnidive](https://dex-gem.ai/omnidive/) (mirror: [dex-gem.com/omnidive](https://dex-gem.com/omnidive/))
+- **Project Page & Live Demo:** [dex-gem.ai/omnidive](https://dex-gem.ai/omnidive/) (mirror: [dex-gem.com/omnidive](https://dex-gem.com/omnidive/)) · **Technical Blog:** [dex-gem.ai/blog/omnidive-full-duplex-inference](https://dex-gem.ai/blog/omnidive-full-duplex-inference/)
 - **Benchmarks:** See [docs/BENCHMARKS.md](BENCHMARKS.md) for measured end-to-end and companion-fork benchmarks.
 
 ## 5. Measurements that decide if the mechanism works

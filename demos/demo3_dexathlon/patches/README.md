@@ -30,7 +30,7 @@ indexed timing/decision sample per successful planner call and timestamps physic
 object samples using the latest Stage simulation clock. It does not change prompts,
 decisions, or control. Revert it before reverting the headers patch.
 
-From the SkyDive source root, launch `PYTHONPATH=. python demos/demo3_dexathlon/run_benchmark.py --qwen-url <dedicated-vllm-base-url> --catalog <passed-scenes.json>
+From the Skydive source root, launch `PYTHONPATH=. python demos/demo3_dexathlon/run_benchmark.py --qwen-url <dedicated-vllm-base-url> --catalog <passed-scenes.json>
 --out <artifact-directory>` in the facade environment, with the gateway running and
 port 9000 free. The runner restarts the facade per cell and runs the scenes
 sequentially to keep untagged `/act` trace records attributable to one episode.

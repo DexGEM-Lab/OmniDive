@@ -3,12 +3,12 @@
 **Open-source full-duplex streaming inference stack (vLLM + vLLM-Omni) for low-latency computer use, System 1 robot policies, and unified System 1 + System 2 bimanual manipulation.**
 
 [![Project Page & Live Demo](https://img.shields.io/badge/Project_Page_%26_Live_Demo-dex--gem.ai%2Fomnidive-1E5FC2?style=flat-square)](https://dex-gem.ai/omnidive/)
-[![Technical Blog](https://img.shields.io/badge/Technical_Blog-dex--gem.ai-00B4D8?style=flat-square)](https://dex-gem.ai/)
+[![Technical Blog](https://img.shields.io/badge/Technical_Blog-dex--gem.ai-00B4D8?style=flat-square)](https://dex-gem.ai/blog/omnidive-full-duplex-inference/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-202846?style=flat-square)](LICENSE)
 
-OmniDive is an open-source full-duplex streaming inference stack built on [vLLM](https://github.com/DexGEM-Lab/vllm) and [vLLM-Omni](https://github.com/DexGEM-Lab/vllm-omni). Keyboard-and-mouse is not the right action space for high-DoF dexterous manipulation — that still needs System 1 + System 2 — but the systems breakthrough behind SkyDive-style CUA, full-duplex streaming inference (continuous observation, overlapping action emission, millisecond preemption without dead-time), matters just as much beyond the desktop. OmniDive first reproduces SkyDive-style low-latency full-duplex computer use with an open-source model (Qwen4), then applies the same paradigm to System 1 diffusion/flow policies and to unified System 1 + System 2 bimanual manipulation.
+OmniDive is an open-source full-duplex streaming inference stack built on [vLLM](https://github.com/DexGEM-Lab/vllm) and [vLLM-Omni](https://github.com/DexGEM-Lab/vllm-omni). Keyboard-and-mouse is not the right action space for high-DoF dexterous manipulation — that still needs System 1 + System 2 — but the systems breakthrough behind Skydive-style CUA, full-duplex streaming inference (continuous observation, overlapping action emission, millisecond preemption without dead-time), matters just as much beyond the desktop. OmniDive first reproduces Skydive-style low-latency full-duplex computer use with an open-source model (Qwen4), then applies the same paradigm to System 1 diffusion/flow policies and to unified System 1 + System 2 bimanual manipulation.
 
-- **Project Page & Live Demo:** [dex-gem.ai/omnidive](https://dex-gem.ai/omnidive/) (mirror: [dex-gem.com/omnidive](https://dex-gem.com/omnidive/)) · **Technical Blog:** [dex-gem.ai](https://dex-gem.ai/)
+- **Project Page & Live Demo:** [dex-gem.ai/omnidive](https://dex-gem.ai/omnidive/) (mirror: [dex-gem.com/omnidive](https://dex-gem.com/omnidive/)) · **Technical Blog:** [dex-gem.ai/blog/omnidive-full-duplex-inference](https://dex-gem.ai/blog/omnidive-full-duplex-inference/)
 - **Architecture:** [docs/DESIGN.md](docs/DESIGN.md) · **Wire protocol:** [docs/PROTOCOL.md](docs/PROTOCOL.md) · **API:** [docs/API.md](docs/API.md) · **Benchmarks:** [docs/BENCHMARKS.md](docs/BENCHMARKS.md)
 - **Companion engine forks:** [vLLM fork](https://github.com/DexGEM-Lab/vllm) · [vLLM-Omni fork](https://github.com/DexGEM-Lab/vllm-omni)
 
@@ -104,7 +104,8 @@ Internal engine modules and `/v1/skydive/*` wire routes retain the `skydive` pro
 Measured on 1× NVIDIA RTX PRO 5000 (72 GB) — see [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for full conditions and fork measurements:
 
 - **Computer use (Qwen4-35B-A3B-FP8):** 182–200 ms p50 screen-change → click vs 510–589 ms blocking (60/60 targets); 10–106 ms mid-typing dialog interrupt (9/9 vs 0/9); 60.3% vs 13.3% moving-slider tracking.
-- **LIBERO-10 robot control (Cosmos3-Nano on vLLM-Omni):** 49/50 at 19.6 Hz streamed & time-aligned vs 50/50 at 9.2 Hz blocking (2.1× rate); RTC N=3 + 2-tick commit cuts post-jump action age by 200–212 ms median at half the replacement GPU cost.
+- **LIBERO-10 robot control (Cosmos 3-Nano on vLLM-Omni):** 49/50 at 19.6 Hz streamed & time-aligned vs 50/50 at 9.2 Hz blocking (2.1× rate); RTC N=3 + 2-tick commit cuts post-jump action age by 200–212 ms median at half the replacement GPU cost; 8-step cancel 17 ms p50 (19 ms p95).
+- **ManoVLA Gen-2 π0.5 on vLLM-Omni (dual-engine vs JAX, 5-step BF16/SDPA):** policy VRAM **16.8 GB → 7.9 GB**; same-node `/act` end-to-end **101.9 ms p50** (106.5 ms p95) vs JAX **110.7 ms p50** (111.8 ms p95); action parity **19/20** pairs within 0.05 (max abs 0.057); paired physical-perturbation recovery **8/10** vLLM-Omni vs **8/10** JAX (closest-approach difference **1.7 mm**); after placing cancel checkpoints at the prefix layers and the denoising-step boundaries, ManoVLA Gen-2 on OmniDive vLLM-Omni achieves a full-path step-boundary cancel median of **12.7 ms** (16.0 ms p95), alongside Cosmos 3-Nano **17 ms p50** (19 ms p95).
 - **Bimanual planner + policy (Qwen4 + ManoVLA Gen-2):** 8/10 (banana → basket) and 6/10 (bottle + cap) vs 5/10 and 0/10 reference planner; 0.55 s vs 4.4 s p50; 0 false `"done"` claims.
 
 ## Model-Weight Licenses
