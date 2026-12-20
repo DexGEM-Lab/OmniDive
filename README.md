@@ -17,7 +17,7 @@ OmniDive is an open-source full-duplex streaming inference stack built on [vLLM]
 ## 1-Minute Mental Model
 
 1. **Screen & web agents (continuous bursts + visual barge-in):** Frames stream in while short generation bursts decode. Complete action lines execute as soon as they parse; material screen changes preempt in-flight bursts and replan on the newest frame.
-2. **Action-chunk robot policies (elapsed-step alignment + RTC):** The simulator or robot runs continuously while the policy denoises the latest observation. Each arriving chunk starts at index `d` (control steps elapsed since capture), with opt-in `policy_stream_v1` cancel-and-replace and full-range N=3 / 2-tick commit defaults.
+2. **Action-chunk robot policies (elapsed-step alignment & cold replacement):** Complementary to sampling-level Real-Time Chunking (RTC, Black et al., 2025), the simulator or robot runs continuously while the policy denoises the latest observation. Each arriving chunk starts at index `d` (control steps elapsed since capture), with opt-in `policy_stream_v1` mid-denoise cancellation and full-noise N=3 / 2-tick commit replacement on disturbances.
 3. **Bimanual planner + policy supervision:** The System 2 planner answers on physical state changes rather than polling mid-motion, while the System 1 policy runs continuously at 60 Hz and `"done"` claims are gated on 3D object telemetry.
 
 ## Quickstart
@@ -104,7 +104,7 @@ Internal engine modules and `/v1/skydive/*` wire routes retain the `skydive` pro
 Measured on 1× NVIDIA RTX PRO 5000 (72 GB) — see [docs/BENCHMARKS.md](docs/BENCHMARKS.md) for full conditions and fork measurements:
 
 - **Computer use (Qwen4-35B-A3B-FP8):** 182–200 ms p50 screen-change → click vs 510–589 ms blocking (60/60 targets); 10–106 ms mid-typing dialog interrupt (9/9 vs 0/9); 60.3% vs 13.3% moving-slider tracking.
-- **LIBERO-10 robot control (Cosmos 3-Nano on vLLM-Omni):** 49/50 at 19.6 Hz streamed & time-aligned vs 50/50 at 9.2 Hz blocking (2.1× rate); RTC N=3 + 2-tick commit cuts post-jump action age by 200–212 ms median at half the replacement GPU cost; 8-step cancel 17 ms p50 (19 ms p95).
+- **LIBERO-10 robot control (Cosmos 3-Nano on vLLM-Omni):** 49/50 at 19.6 Hz streamed & time-aligned vs 50/50 at 9.2 Hz blocking (2.1× rate); full-noise N=3 cold replacement + 2-tick commit cuts post-jump action age by 200–212 ms median at half the replacement GPU cost; 8-step cancel 17 ms p50 (19 ms p95).
 - **DexGEM manipulation model (π0.5) on vLLM-Omni (dual-engine vs JAX, 5-step BF16/SDPA):** policy VRAM **16.8 GB → 7.9 GB**; same-node `/act` end-to-end **101.9 ms p50** (106.5 ms p95) vs JAX **110.7 ms p50** (111.8 ms p95); action parity **19/20** pairs within 0.05 (max abs 0.057); paired physical-perturbation recovery **8/10** vLLM-Omni vs **8/10** JAX (closest-approach difference **1.7 mm**); after placing cancel checkpoints at the prefix layers and the denoising-step boundaries, the DexGEM manipulation model on OmniDive vLLM-Omni achieves a full-path step-boundary cancel median of **12.7 ms** (16.0 ms p95), alongside Cosmos 3-Nano **17 ms p50** (19 ms p95). *(The DexGEM manipulation model is our in-house 60 Hz continuous control policy for bimanual dexterous hands, scheduled for full release in late January.)*
 - **Bimanual planner + policy (Qwen4 + DexGEM manipulation model):** 8/10 (banana → basket) and 6/10 (bottle + cap) vs 5/10 and 0/10 reference planner; 0.55 s vs 4.4 s p50; 0 false `"done"` claims.
 
