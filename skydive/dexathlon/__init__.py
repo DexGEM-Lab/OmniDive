@@ -1,4 +1,4 @@
-"""Demo 3 Dexathlon full-duplex planner and ManoVLA controller facade."""
+"""Demo 3 Dexathlon full-duplex planner and DexGEM manipulation model controller facade."""
 
 from .facade import DexathlonFacade, FacadeConfig, create_app
 

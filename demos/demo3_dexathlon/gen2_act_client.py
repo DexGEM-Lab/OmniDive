@@ -1,4 +1,4 @@
-"""Async client for the Gen-2 ManoVLA HTTP policy.
+"""Async client for the DexGEM manipulation model HTTP policy.
 
 Requires httpx, numpy and Pillow. act() returns (float32 actions, elapsed_ms),
 where elapsed_ms is end-to-end client latency including response decoding.
