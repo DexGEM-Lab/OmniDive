@@ -32,7 +32,7 @@ Opt-in `--enable-session-state-reuse` retains a scheduler-owned sequence across 
 ## 3. vLLM-Omni Policy Streaming ([vLLM-Omni fork](https://github.com/DexGEM-Lab/vllm-omni))
 
 Opt-in `policy_stream_v1` cancel-and-replace at denoising boundaries and Real-Time Chunking (RTC) on 1× RTX PRO 5000.
-The **DexGEM manipulation model** is our in-house 60 Hz continuous control policy for 56-DoF bimanual dexterous hands, scheduled for full release in late January.
+The **DexGEM manipulation model** is our in-house 60 Hz continuous control policy for bimanual dexterous hands, scheduled for full release in late January.
 
 | Experiment | Condition | Measured Result |
 |---|---|---|

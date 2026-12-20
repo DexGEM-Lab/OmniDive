@@ -92,9 +92,9 @@ frame (optionally the previous one for motion), at most `max_condition_fps`.
 2. **Cosmos3-based VLA in LIBERO.** `PolicySession` streams chunks from the
    policy server while the sim runs; receding-horizon execution; compare with
    synchronous (blocking) inference.
-3. **Dexathlon web demo replica.** Qwen4-35B-A3B planner watches the web UI /
+3. **Bimanual tabletop manipulation web demo.** Qwen4-35B-A3B planner watches the web UI /
    camera stream and streams subgoal commands; the DexGEM manipulation model
-   (our in-house 60 Hz 56-DoF bimanual dexterous-hand policy, scheduled for full
+   (our in-house 60 Hz bimanual dexterous-hand policy, scheduled for full
    release in late January) executes
    them with streaming chunk inference; planner can revise mid-execution.
 
